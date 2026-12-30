@@ -1,0 +1,8 @@
+[workspace]
+resolver = "2"
+members = ["crates/app", "crates/kernel_bridge", "crates/editor"]
+
+[workspace.package]
+version = "4.3.0"
+edition = "2021"
+license = "MIT"
