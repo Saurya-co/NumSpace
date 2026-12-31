@@ -1,0 +1,66 @@
+name: Build Windows EXE
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@v2
+
+      - name: Build release binary
+        run: cargo build -p app --release --locked
+
+      - name: Stage portable app folder
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist\NumSpace\python, dist\NumSpace\samples | Out-Null
+          Copy-Item target\release\numspace.exe dist\NumSpace\
+          Copy-Item python\numspace_kernel dist\NumSpace\python\ -Recurse
+          Copy-Item samples\* dist\NumSpace\samples\ -Recurse
+
+      - name: Create portable ZIP
+        shell: pwsh
+        run: Compress-Archive -Path dist\NumSpace\* -DestinationPath NumSpace-Windows-x64.zip
+
+      - name: Ensure Inno Setup is installed
+        shell: pwsh
+        run: |
+          if (-not (Get-Command iscc.exe -ErrorAction SilentlyContinue)) {
+            choco install innosetup -y --no-progress
+          }
+
+      - name: Build setup installer (NumSpace-Setup-4.3.0.exe)
+        shell: pwsh
+        run: |
+          $env:PATH += ";C:\ProgramData\Chocolatey\bin;C:\Program Files (x86)\Inno Setup 6"
+          .\packaging\build_installer.ps1
+
+      - name: Upload build files as artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: NumSpace-Windows-x64
+          if-no-files-found: warn
+          path: |
+            NumSpace-Windows-x64.zip
+            packaging\Output\*.exe
+
+      - name: Publish a GitHub Release with the downloads
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v4.3.0-win
+          name: NumSpace 4.3.0 (Windows)
+          files: |
+            NumSpace-Windows-x64.zip
+            packaging\Output\*.exe
