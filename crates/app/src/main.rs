@@ -5055,9 +5055,23 @@ mod tests {
     }
 }
 
+fn load_icon() -> egui::IconData {
+    let bytes = include_bytes!("../../../assets/numspace-icon.png");
+    let img = image::load_from_memory(bytes)
+        .expect("icon png")
+        .to_rgba8();
+    let (width, height) = img.dimensions();
+    egui::IconData {
+        rgba: img.into_raw(),
+        width,
+        height,
+    }
+}
+
 fn main() -> eframe::Result<()> {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
+            .with_icon(load_icon())
             .with_inner_size([1380.0, 880.0])
             .with_min_inner_size([1180.0, 720.0])
             .with_title("NumSpace"),
