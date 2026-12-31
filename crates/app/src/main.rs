@@ -444,10 +444,10 @@ struct App {
 
 impl App {
     fn new(cc: &eframe::CreationContext<'_>) -> Self {
-        let workspace = std::env::var_os("NUMSPACE_WORKSPACE")
-            .map(PathBuf::from)
-            .unwrap_or_else(|| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")));
+        let workspace = default_workspace();
+        let _ = std::fs::create_dir_all(&workspace);
         let workspace = workspace.canonicalize().unwrap_or(workspace);
+        copy_samples_if_missing(&workspace);
         let light = std::fs::read_to_string(workspace.join(".numspace/theme.txt"))
             .map(|s| s.trim() == "light")
             .unwrap_or(false);
@@ -591,7 +591,6 @@ impl App {
             app.python_error =
                 Some("No Python found. Choose an interpreter in the Packages panel.".into());
         }
-        copy_samples_if_missing(&app.workspace);
         app.start_kernel();
         app
     }
@@ -4926,6 +4925,25 @@ fn active_relative_path(workspace: &Path, tab: &Tab) -> String {
             .unwrap_or_else(|_| tab.name.clone()),
         None => tab.name.clone(),
     }
+}
+
+fn default_workspace() -> PathBuf {
+    if let Some(dir) = std::env::var_os("NUMSPACE_WORKSPACE") {
+        return PathBuf::from(dir);
+    }
+    let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+    // Dev builds run from the repo root. A packaged app must not write into its
+    // install folder (Program Files) or Documents (Controlled Folder Access),
+    // so keep user files in LocalAppData.
+    if cwd.join("Cargo.toml").is_file() && cwd.join("samples").is_dir() {
+        return cwd;
+    }
+    let base = std::env::var_os("LOCALAPPDATA")
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("APPDATA").map(PathBuf::from))
+        .or_else(|| std::env::var_os("HOME").map(PathBuf::from))
+        .unwrap_or_else(|| cwd.clone());
+    base.join("NumSpace").join("workspace")
 }
 
 fn copy_samples_if_missing(workspace: &Path) {
